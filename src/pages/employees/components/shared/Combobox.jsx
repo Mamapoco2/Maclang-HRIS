@@ -21,7 +21,13 @@ const POPOVER_STYLE = {
   minWidth: 200,
 };
 
-function ComboboxTrigger({ children, hasValue, disabled }) {
+const FIT_POPOVER_STYLE = {
+  width: "max-content",
+  minWidth: "var(--radix-popover-trigger-width)",
+  maxWidth: "min(32rem, 90vw)",
+};
+
+function ComboboxTrigger({ children, hasValue, disabled, fitContent }) {
   return (
     <PopoverTrigger asChild>
       <Button
@@ -31,10 +37,14 @@ function ComboboxTrigger({ children, hasValue, disabled }) {
         disabled={disabled}
         className={cn(
           "h-9 w-full justify-between px-3 font-normal",
+          fitContent &&
+            "h-auto min-h-9 w-auto min-w-full max-w-full whitespace-normal py-2 text-left",
           !hasValue && "text-muted-foreground",
         )}
       >
-        <span className="truncate">{children}</span>
+        <span className={fitContent ? "break-words" : "truncate"}>
+          {children}
+        </span>
         <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
       </Button>
     </PopoverTrigger>
@@ -48,6 +58,7 @@ export function SingleCombobox({
   placeholder,
   disabled,
   displayLabel,
+  fitContent = false,
 }) {
   const [open, setOpen] = useState(false);
   const selectedOption = options.find((o) => o.value === value);
@@ -55,12 +66,17 @@ export function SingleCombobox({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <ComboboxTrigger hasValue={!!label} disabled={disabled}>
+      <ComboboxTrigger
+        hasValue={!!label}
+        disabled={disabled}
+        fitContent={fitContent}
+      >
         {label || placeholder}
       </ComboboxTrigger>
       <PopoverContent
+        align={fitContent ? "start" : undefined}
         className="p-0"
-        style={POPOVER_STYLE}
+        style={fitContent ? FIT_POPOVER_STYLE : POPOVER_STYLE}
         onWheel={(e) => e.stopPropagation()}
       >
         <Command className="max-h-64">
@@ -89,7 +105,9 @@ export function SingleCombobox({
                       value === opt.value ? "opacity-100" : "opacity-0",
                     )}
                   />
-                  <span className="truncate">{opt.label}</span>
+                  <span className={fitContent ? "break-words" : "truncate"}>
+                    {opt.label}
+                  </span>
                   {opt.disabled && (
                     <span className="ml-auto text-xs text-muted-foreground">
                       Occupied

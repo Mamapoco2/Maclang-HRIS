@@ -10,7 +10,7 @@ import { AnalyticsView } from "./components/reports/AnalyticsView";
 import { SummaryCards } from "./components/SummaryCards";
 import { FilterBar } from "./components/FilterBar";
 import { PageHeader } from "./components/PageHeader";
-import { Pick } from "./components/common/Pick";
+import { SingleCombobox } from "@/pages/employees/components/shared/Combobox";
 import { TaskList } from "./components/TaskList";
 import { TaskMonitoringSkeleton } from "./components/TaskMonitoringSkeleton";
 import { useFilters } from "./hooks/useFilters";
@@ -123,17 +123,18 @@ export default function TaskMonitoringModule() {
       {directory.departments.length > 0 && (
         <label className="flex items-center gap-2 text-sm mb-3">
           Department
-          <Pick
-            aria-label="Department"
-            value={deptId}
-            onChange={(e) => setSelectedDept(Number(e.target.value))}
-          >
-            {directory.departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </Pick>
+          <div className="min-w-64 max-w-full">
+            <SingleCombobox
+              fitContent
+              value={deptId}
+              onChange={(v) => v && setSelectedDept(v)}
+              options={directory.departments.map((d) => ({
+                value: d.id,
+                label: d.name,
+              }))}
+              placeholder="Select department"
+            />
+          </div>
         </label>
       )}
 

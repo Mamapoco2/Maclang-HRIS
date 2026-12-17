@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { SingleCombobox } from "@/pages/employees/components/shared/Combobox";
 import { Pick } from "./common/Pick";
 import { Priority } from "./common/Priority";
 import { FieldLabel } from "./FieldLabel";
@@ -118,24 +119,22 @@ export function CreateTaskModal({
                   {errors.dept}
                 </p>
               )}
-              <Pick
-                className={inputCls("dept")}
+              <SingleCombobox
+                fitContent
                 value={form.departmentId}
-                onChange={(e) =>
+                onChange={(v) =>
                   setForm((f) => ({
                     ...f,
-                    departmentId: e.target.value,
-                    assignedTo: "",
+                    departmentId: v,
+                    assignedTo: v === f.departmentId ? f.assignedTo : "",
                   }))
                 }
-              >
-                <option value="">Select department</option>
-                {directory.departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </Pick>
+                options={directory.departments.map((d) => ({
+                  value: String(d.id),
+                  label: d.name,
+                }))}
+                placeholder="Select department"
+              />
             </div>
             <div>
               <FieldLabel required>Assigned To</FieldLabel>

@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { SingleCombobox } from "@/pages/employees/components/shared/Combobox";
 import { PRIORITY_META } from "../constants";
 import { Pick } from "./common/Pick";
 import { Avatar } from "./common/Avatar";
@@ -49,17 +50,15 @@ export function FilterBar({ filters, employees, departments }) {
           <option key={p}>{p}</option>
         ))}
       </Pick>
-      <Pick
-        aria-label="Department"
-        value={dept}
-        onChange={(e) => setDept(e.target.value)}
-        className={select}
-      >
-        <option value="">Department</option>
-        {departments.map((d) => (
-          <option key={d}>{d}</option>
-        ))}
-      </Pick>
+      <div className="min-w-52 max-w-full">
+        <SingleCombobox
+          fitContent
+          value={dept}
+          onChange={setDept}
+          options={departments.map((d) => ({ value: d, label: d }))}
+          placeholder="Department"
+        />
+      </div>
       {filtering ? (
         <Button size="sm" variant="ghost" onClick={clear}>
           Clear filters
