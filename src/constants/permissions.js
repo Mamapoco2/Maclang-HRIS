@@ -89,6 +89,7 @@ export const PERMISSIONS = Object.freeze({
 
   // ── Task Monitoring ─────────────────────────────────────
   TASK_MONITORING_VIEW: "task_monitoring.view",
+  TASK_MONITORING_MANAGE: "task_monitoring.manage",
 
   // ── Users (RBAC administration) ────────────────────────
   USERS_VIEW: "users.view",

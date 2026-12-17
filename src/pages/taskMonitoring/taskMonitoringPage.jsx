@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CreateTaskModal } from "./components/CreateTaskModal";
@@ -9,7 +10,9 @@ import { AnalyticsView } from "./components/reports/AnalyticsView";
 import { SummaryCards } from "./components/SummaryCards";
 import { FilterBar } from "./components/FilterBar";
 import { PageHeader } from "./components/PageHeader";
+import { Pick } from "./components/common/Pick";
 import { TaskList } from "./components/TaskList";
+import { TaskMonitoringSkeleton } from "./components/TaskMonitoringSkeleton";
 import { useFilters } from "./hooks/useFilters";
 import { useTasks } from "./hooks/useTasks";
 import { useShortcuts } from "./hooks/useShortcuts";
@@ -18,17 +21,39 @@ export default function TaskMonitoringModule() {
   const {
     tasks,
     sprints,
-    active,
+    directory,
+    loading,
+    error,
     patch,
     update,
     move,
     add,
     quickAdd,
+    loadDetail,
+    addComment,
+    addSubtask,
+    toggleSubtask,
     startSprint,
     completeSprint,
     createSprint,
   } = useTasks();
-  const filters = useFilters(tasks);
+  const [selectedDept, setSelectedDept] = useState(null);
+  const { access } = directory;
+  const deptId = selectedDept ?? directory.departments[0]?.id ?? null;
+  const canCreate = access.can_create;
+  const canManage = canCreate && deptId !== null;
+
+  const scopedTasks = useMemo(
+    () => (deptId ? tasks.filter((t) => t.departmentId === deptId) : tasks),
+    [tasks, deptId],
+  );
+  const scopedSprints = useMemo(
+    () => (deptId ? sprints.filter((s) => s.departmentId === deptId) : sprints),
+    [sprints, deptId],
+  );
+  const active = scopedSprints.find((s) => s.state === "active");
+
+  const filters = useFilters(scopedTasks);
   const { filtered } = filters;
   const [view, setView] = useState("Backlog");
   const [group, setGroup] = useState(false);
@@ -36,14 +61,46 @@ export default function TaskMonitoringModule() {
   const [showCreate, setShowCreate] = useState(false);
   const open = tasks.find((t) => t.id === openId);
 
+  const assignees = useMemo(
+    () => [
+      ...new Map(
+        scopedTasks
+          .filter((t) => t.assignee)
+          .map((t) => [t.assignedTo, t.assignee]),
+      ).values(),
+    ],
+    [scopedTasks],
+  );
+  const departmentNames = useMemo(
+    () => directory.departments.map((d) => d.name),
+    [directory.departments],
+  );
+
+  useEffect(() => {
+    if (openId) loadDetail(openId);
+  }, [openId, loadDetail]);
+
   useShortcuts({
     isIssueOpen: Boolean(openId),
-    onCreate: () => setShowCreate(true),
+    onCreate: () => canCreate && setShowCreate(true),
     onClose: () => {
       setOpenId(null);
       setShowCreate(false);
     },
   });
+
+  if (loading) {
+    return <TaskMonitoringSkeleton />;
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center gap-2 py-16 text-sm text-destructive">
+        <AlertTriangle className="w-4 h-4" />
+        {error}
+      </div>
+    );
+  }
 
   return (
     <div className="w-full min-w-0 bg-card text-foreground p-4 md:p-6">
@@ -51,6 +108,7 @@ export default function TaskMonitoringModule() {
         search={filters.search}
         setSearch={filters.setSearch}
         onCreate={() => setShowCreate(true)}
+        canCreate={canCreate}
       />
       <Tabs value={view} onValueChange={setView} className="mb-4">
         <TabsList>
@@ -62,19 +120,43 @@ export default function TaskMonitoringModule() {
         </TabsList>
       </Tabs>
 
-      <SummaryCards tasks={tasks} />
-      <FilterBar filters={filters} />
+      {directory.departments.length > 0 && (
+        <label className="flex items-center gap-2 text-sm mb-3">
+          Department
+          <Pick
+            aria-label="Department"
+            value={deptId}
+            onChange={(e) => setSelectedDept(Number(e.target.value))}
+          >
+            {directory.departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </Pick>
+        </label>
+      )}
+
+      <SummaryCards tasks={scopedTasks} />
+      <FilterBar
+        filters={filters}
+        employees={assignees}
+        departments={departmentNames}
+      />
 
       {view === "Backlog" && (
         <Backlog
-          sprints={sprints}
+          sprints={scopedSprints}
           tasks={filtered}
+          canManage={canManage}
           onOpen={setOpenId}
           onMove={(id, sprint) => patch(id, { sprint })}
-          onQuickAdd={(title, sprint) => quickAdd(title, { sprint })}
+          onQuickAdd={(title, sprint) =>
+            quickAdd(title, { sprint, departmentId: deptId })
+          }
           onStart={startSprint}
           onComplete={completeSprint}
-          onNewSprint={createSprint}
+          onNewSprint={() => createSprint(deptId)}
         />
       )}
 
@@ -93,13 +175,17 @@ export default function TaskMonitoringModule() {
               group={group}
               onTaskClick={(t) => setOpenId(t.id)}
               onStatusChange={move}
-              onQuickAdd={(title, status, assignedTo) =>
-                quickAdd(title, {
-                  status,
-                  assignedTo,
-                  sprint: active.id,
-                  progress: status === "Completed" ? 100 : 0,
-                })
+              onQuickAdd={
+                canManage
+                  ? (title, status, assignedTo) =>
+                      quickAdd(title, {
+                        status,
+                        assignedTo,
+                        sprint: active.id,
+                        departmentId: deptId,
+                        progress: status === "Completed" ? 100 : 0,
+                      })
+                  : undefined
               }
             />
           </>
@@ -112,15 +198,16 @@ export default function TaskMonitoringModule() {
       {view === "List" && <TaskList tasks={filtered} onOpen={setOpenId} />}
 
       {view === "Reports" && (
-        <AnalyticsView tasks={filtered.length ? filtered : tasks} />
+        <AnalyticsView tasks={filtered.length ? filtered : scopedTasks} />
       )}
 
       {showCreate && (
         <CreateTaskModal
+          directory={directory}
+          defaultDepartmentId={deptId}
           onClose={() => setShowCreate(false)}
-          onSave={(task) => {
-            add(task);
-            setShowCreate(false);
+          onSave={async (task) => {
+            if (await add(task)) setShowCreate(false);
           }}
         />
       )}
@@ -128,8 +215,13 @@ export default function TaskMonitoringModule() {
         <IssueModal
           key={open.id}
           task={open}
+          directory={directory}
+          canManage={access.department_ids.includes(open.departmentId)}
           onClose={() => setOpenId(null)}
           onUpdate={update}
+          onComment={addComment}
+          onAddSubtask={addSubtask}
+          onToggleSubtask={toggleSubtask}
         />
       )}
     </div>

@@ -1,10 +1,9 @@
 import { Button } from "@/components/ui/button";
-import { DEPARTMENTS, EMPLOYEES } from "../data/mockData";
 import { PRIORITY_META } from "../constants";
 import { Pick } from "./common/Pick";
 import { Avatar } from "./common/Avatar";
 
-export function FilterBar({ filters }) {
+export function FilterBar({ filters, employees, departments }) {
   const {
     people,
     setPeople,
@@ -20,7 +19,7 @@ export function FilterBar({ filters }) {
   return (
     <div className="flex flex-wrap items-center gap-2 mb-4">
       <div className="flex mr-2 pl-1">
-        {EMPLOYEES.map((p) => {
+        {employees.map((p) => {
           const on = people.includes(p.id);
           return (
             <button
@@ -57,7 +56,7 @@ export function FilterBar({ filters }) {
         className={select}
       >
         <option value="">Department</option>
-        {DEPARTMENTS.map((d) => (
+        {departments.map((d) => (
           <option key={d}>{d}</option>
         ))}
       </Pick>

@@ -1,8 +1,7 @@
-import { EMPLOYEES } from "./data/mockData";
 import { STATUSES } from "./constants";
 
-export const getEmployee = (id) =>
-  EMPLOYEES.find((e) => e.id === id) || {
+export const getAssignee = (task) =>
+  task.assignee || {
     name: "Unassigned",
     avatar: "?",
     dept: "N/A",
@@ -14,6 +13,16 @@ export const formatDate = (d) => {
     month: "short",
     day: "numeric",
     year: "numeric",
+  });
+};
+
+export const formatSchedule = (value) => {
+  if (!value) return "—";
+  return new Date(value).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
   });
 };
 

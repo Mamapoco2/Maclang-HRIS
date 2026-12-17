@@ -1,48 +1,53 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { EMPLOYEES } from "../data/mockData";
 import { PRIORITY_META, STATUSES } from "../constants";
-import { getEmployee, formatDate } from "../utils";
+import { getAssignee, formatDate, formatSchedule, statusLabel } from "../utils";
 import { Pick } from "./common/Pick";
 import { Avatar } from "./common/Avatar";
 import { TYPES, TypeIcon } from "./common/TypeIcon";
 import { DetailRow } from "./DetailRow";
 
-export function IssueModal({ task, onClose, onUpdate }) {
+export function IssueModal({
+  task,
+  directory,
+  canManage,
+  onClose,
+  onUpdate,
+  onComment,
+  onAddSubtask,
+  onToggleSubtask,
+}) {
   const [text, setText] = useState("");
   const [tab, setTab] = useState("Comments");
-  const emp = getEmployee(task.assignedTo);
+  const emp = getAssignee(task);
+  const [progress, setProgress] = useState(task.progress);
+  const members = directory.employees.filter((p) =>
+    p.department_ids.includes(task.departmentId),
+  );
+
+  useEffect(() => {
+    setProgress(task.progress);
+  }, [task.progress]);
+
+  const commitProgress = () => {
+    if (progress !== task.progress) onUpdate({ ...task, progress });
+  };
   const field = "w-full rounded border border-border bg-card px-2 py-1 text-sm";
 
-  const addComment = () => {
+  const addComment = async () => {
     if (!text.trim()) return;
-    const date = new Date().toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-    });
-    onUpdate({
-      ...task,
-      comments: [
-        ...task.comments,
-        { id: Date.now(), author: "Current User", avatar: "CU", text, date },
-      ],
-    });
-    setText("");
+    if (await onComment(task.id, text.trim())) setText("");
   };
 
   const [sub, setSub] = useState("");
   const subtasks = task.subtasks ?? [];
-  const addSub = () => {
+  const addSub = async () => {
     if (!sub.trim()) return;
-    onUpdate({
-      ...task,
-      subtasks: [...subtasks, { id: Date.now(), title: sub, done: false }],
-    });
-    setSub("");
+    if (await onAddSubtask(task.id, sub.trim())) setSub("");
   };
 
   return (
@@ -57,6 +62,7 @@ export function IssueModal({ task, onClose, onUpdate }) {
           <Pick
             aria-label="Issue type"
             value={task.type}
+            disabled={!canManage}
             onChange={(e) => onUpdate({ ...task, type: e.target.value })}
             className="border-none bg-transparent text-xs cursor-pointer"
           >
@@ -64,13 +70,14 @@ export function IssueModal({ task, onClose, onUpdate }) {
               <option key={t}>{t}</option>
             ))}
           </Pick>
-          {task.id}
+          {task.key}
         </div>
         <div className="grid md:grid-cols-[1fr_320px] gap-8">
           <div className="min-w-0">
             <Input
               aria-label="Summary"
               defaultValue={task.title}
+              readOnly={!canManage}
               onBlur={(e) => {
                 const v = e.target.value.trim();
                 if (v && v !== task.title) onUpdate({ ...task, title: v });
@@ -83,6 +90,7 @@ export function IssueModal({ task, onClose, onUpdate }) {
             <Textarea
               aria-label="Description"
               defaultValue={task.description}
+              readOnly={!canManage}
               placeholder="Add a description…"
               rows={3}
               onBlur={(e) =>
@@ -103,14 +111,7 @@ export function IssueModal({ task, onClose, onUpdate }) {
               >
                 <Checkbox
                   checked={x.done}
-                  onCheckedChange={() =>
-                    onUpdate({
-                      ...task,
-                      subtasks: subtasks.map((y) =>
-                        y.id === x.id ? { ...y, done: !y.done } : y,
-                      ),
-                    })
-                  }
+                  onCheckedChange={() => onToggleSubtask(task.id, x.id, !x.done)}
                 />
                 <span
                   className={x.done ? "line-through text-muted-foreground" : ""}
@@ -126,6 +127,21 @@ export function IssueModal({ task, onClose, onUpdate }) {
               placeholder="Add a subtask and press Enter"
               className={`${field} mt-2 mb-6`}
             />
+            {task.sprintHistory.length > 0 && (
+              <>
+                <h3 className="text-sm font-semibold mb-2">Sprint history</h3>
+                <div className="text-sm mb-6">
+                  {task.sprintHistory.map((h) => (
+                    <p key={h.id} className="mb-1">
+                      <b>{h.sprintName}</b> ({formatSchedule(h.startAt)} to{" "}
+                      {formatSchedule(h.endAt)}) not finished:{" "}
+                      {statusLabel(h.statusAtClose)}, {h.progressAtClose}%.
+                      Moved to {h.movedTo}.
+                    </p>
+                  ))}
+                </div>
+              </>
+            )}
             <h3 className="text-sm font-semibold mb-2">Activity</h3>
             <div className="flex gap-1 mb-4">
               {["Comments", "History"].map((t) => (
@@ -140,9 +156,9 @@ export function IssueModal({ task, onClose, onUpdate }) {
             </div>
             {tab === "History" ? (
               <div className="text-sm">
-                {(task.history ?? []).map((h, i) => (
-                  <p key={i}>
-                    <b>Current User</b> {h.text}{" "}
+                {(task.history ?? []).map((h) => (
+                  <p key={h.id}>
+                    <b>{h.actor}</b> {h.text}{" "}
                     <span className="text-xs text-muted-foreground">
                       {h.at}
                     </span>
@@ -188,7 +204,7 @@ export function IssueModal({ task, onClose, onUpdate }) {
           <aside>
             <Pick
               aria-label="Status"
-              value={task.status}
+              value={task.rawStatus}
               onChange={(e) =>
                 onUpdate({
                   ...task,
@@ -199,7 +215,7 @@ export function IssueModal({ task, onClose, onUpdate }) {
               }
               className="mb-4 rounded bg-accent text-accent-foreground border-none px-3 py-2 text-sm font-semibold cursor-pointer"
             >
-              {STATUSES.map(([v, l]) => (
+              {STATUSES.filter(([v]) => v !== "Overdue").map(([v, l]) => (
                 <option key={v} value={v}>
                   {l}
                 </option>
@@ -210,12 +226,17 @@ export function IssueModal({ task, onClose, onUpdate }) {
               <DetailRow label="Assignee">
                 <Pick
                   value={task.assignedTo}
+                  disabled={!canManage}
                   onChange={(e) =>
-                    onUpdate({ ...task, assignedTo: Number(e.target.value) })
+                    onUpdate({
+                      ...task,
+                      assignedTo: e.target.value ? Number(e.target.value) : null,
+                    })
                   }
                   className={field}
                 >
-                  {EMPLOYEES.map((p) => (
+                  <option value="">Unassigned</option>
+                  {members.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
@@ -225,6 +246,7 @@ export function IssueModal({ task, onClose, onUpdate }) {
               <DetailRow label="Priority">
                 <Pick
                   value={task.priority}
+                  disabled={!canManage}
                   onChange={(e) =>
                     onUpdate({ ...task, priority: e.target.value })
                   }
@@ -238,6 +260,7 @@ export function IssueModal({ task, onClose, onUpdate }) {
               <DetailRow label="Story points">
                 <Pick
                   value={task.points}
+                  disabled={!canManage}
                   onChange={(e) =>
                     onUpdate({ ...task, points: Number(e.target.value) })
                   }
@@ -254,15 +277,15 @@ export function IssueModal({ task, onClose, onUpdate }) {
               <DetailRow label="Estimate">
                 {task.estimatedHours ? `${task.estimatedHours}h` : "None"}
               </DetailRow>
-              <DetailRow label={`Progress ${task.progress}%`}>
+              <DetailRow label={`Progress ${progress}%`}>
                 <input
                   type="range"
                   min="0"
                   max="100"
-                  value={task.progress}
-                  onChange={(e) =>
-                    onUpdate({ ...task, progress: Number(e.target.value) })
-                  }
+                  value={progress}
+                  onChange={(e) => setProgress(Number(e.target.value))}
+                  onPointerUp={commitProgress}
+                  onKeyUp={commitProgress}
                   className="w-full"
                 />
               </DetailRow>

@@ -3,16 +3,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { DEPARTMENTS, EMPLOYEES } from "../data/mockData";
 import { Pick } from "./common/Pick";
 import { Priority } from "./common/Priority";
 import { FieldLabel } from "./FieldLabel";
 
-export function CreateTaskModal({ onClose, onSave }) {
+export function CreateTaskModal({
+  directory,
+  defaultDepartmentId,
+  onClose,
+  onSave,
+}) {
   const [form, setForm] = useState({
     title: "",
     description: "",
-    dept: "",
+    departmentId: defaultDepartmentId ? String(defaultDepartmentId) : "",
     assignedTo: "",
     priority: "Medium",
     startDate: "",
@@ -21,11 +25,12 @@ export function CreateTaskModal({ onClose, onSave }) {
     status: "Pending",
   });
   const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
 
   const validate = () => {
     const e = {};
     if (!form.title.trim()) e.title = "Title is required";
-    if (!form.dept) e.dept = "Department is required";
+    if (!form.departmentId) e.dept = "Department is required";
     if (!form.assignedTo) e.assignedTo = "Assignee is required";
     if (!form.dueDate) e.dueDate = "Due date is required";
     if (form.startDate && form.dueDate && form.startDate > form.dueDate)
@@ -33,22 +38,28 @@ export function CreateTaskModal({ onClose, onSave }) {
     return e;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const e = validate();
     if (Object.keys(e).length) {
       setErrors(e);
       return;
     }
-    onSave({
-      id: `TSK-${String(Math.floor(Math.random() * 900 + 100))}`,
-      ...form,
-      assignedTo: parseInt(form.assignedTo),
-      progress: 0,
-      createdBy: "Current User",
-      createdDate: new Date().toISOString().slice(0, 10),
-      comments: [],
-      estimatedHours: parseInt(form.estimatedHours) || 0,
-    });
+    setSaving(true);
+    try {
+      await onSave({
+        title: form.title.trim(),
+        description: form.description,
+        departmentId: Number(form.departmentId),
+        assignedTo: Number(form.assignedTo),
+        priority: form.priority,
+        status: form.status,
+        startDate: form.startDate,
+        dueDate: form.dueDate,
+        estimatedHours: parseInt(form.estimatedHours) || 0,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const inputCls = (key) =>
@@ -109,19 +120,19 @@ export function CreateTaskModal({ onClose, onSave }) {
               )}
               <Pick
                 className={inputCls("dept")}
-                value={form.dept}
+                value={form.departmentId}
                 onChange={(e) =>
                   setForm((f) => ({
                     ...f,
-                    dept: e.target.value,
+                    departmentId: e.target.value,
                     assignedTo: "",
                   }))
                 }
               >
                 <option value="">Select department</option>
-                {DEPARTMENTS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
+                {directory.departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
                   </option>
                 ))}
               </Pick>
@@ -141,9 +152,13 @@ export function CreateTaskModal({ onClose, onSave }) {
                 }
               >
                 <option value="">Select employee</option>
-                {EMPLOYEES.filter(
-                  (e) => !form.dept || e.dept === form.dept,
-                ).map((e) => (
+                {directory.employees
+                  .filter(
+                    (e) =>
+                      form.departmentId &&
+                      e.department_ids.includes(Number(form.departmentId)),
+                  )
+                  .map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.name}
                   </option>
@@ -241,8 +256,8 @@ export function CreateTaskModal({ onClose, onSave }) {
           <Button size="sm" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button size="sm" onClick={handleSave}>
-            Create
+          <Button size="sm" onClick={handleSave} disabled={saving}>
+            {saving ? "Creating…" : "Create"}
           </Button>
         </div>
       </DialogContent>

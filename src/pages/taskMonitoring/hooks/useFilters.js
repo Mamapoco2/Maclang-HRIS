@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { getEmployee } from "../utils";
 
 export function useFilters(tasks) {
   const [search, setSearch] = useState("");
@@ -10,7 +9,7 @@ export function useFilters(tasks) {
   const filtered = tasks.filter(
     (t) =>
       (!q ||
-        `${t.title} ${t.id} ${getEmployee(t.assignedTo).name}`
+        `${t.title} ${t.key} ${t.assignee?.name ?? ""}`
           .toLowerCase()
           .includes(q)) &&
       (!people.length || people.includes(t.assignedTo)) &&

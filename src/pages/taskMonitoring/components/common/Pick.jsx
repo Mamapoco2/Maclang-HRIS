@@ -13,11 +13,17 @@ export function Pick({
   onChange,
   children,
   className = "",
+  disabled = false,
   "aria-label": label,
 }) {
   return (
     <Select
-      value={String(value || "__none")}
+      disabled={disabled}
+      value={
+        value === null || value === undefined || value === ""
+          ? "__none"
+          : String(value)
+      }
       onValueChange={(v) =>
         onChange({ target: { value: v === "__none" ? "" : v } })
       }

@@ -1,8 +1,18 @@
 import { useState } from "react";
-import { EMPLOYEES } from "../data/mockData";
 import { COLUMNS } from "../constants";
 import { QuickAdd } from "./common/QuickAdd";
 import { TaskCard } from "./TaskCard";
+
+const UNASSIGNED = "unassigned";
+
+const buildLanes = (tasks) => {
+  const seen = new Map();
+  tasks.forEach((t) => {
+    const id = t.assignedTo ?? UNASSIGNED;
+    if (!seen.has(id)) seen.set(id, { id, name: t.assignee?.name ?? "Unassigned" });
+  });
+  return [...seen.values()];
+};
 
 export function KanbanBoard({
   tasks,
@@ -11,9 +21,7 @@ export function KanbanBoard({
   onStatusChange,
   onQuickAdd,
 }) {
-  const lanes = group
-    ? EMPLOYEES.filter((p) => tasks.some((t) => t.assignedTo === p.id))
-    : [null];
+  const lanes = group ? buildLanes(tasks) : [null];
   const [dragged, setDragged] = useState(null);
   return lanes.map((lane) => (
     <section key={lane?.id ?? "all"}>
@@ -22,9 +30,8 @@ export function KanbanBoard({
         {COLUMNS.map(([status, label]) => {
           const list = tasks.filter(
             (t) =>
-              (!lane || t.assignedTo === lane.id) &&
-              (t.status === status ||
-                (status === "In Progress" && t.status === "Overdue")),
+              (!lane || (t.assignedTo ?? UNASSIGNED) === lane.id) &&
+              t.rawStatus === status,
           );
           return (
             <div
@@ -61,9 +68,17 @@ export function KanbanBoard({
                   onOpen={() => onTaskClick(t)}
                 />
               ))}
-              <QuickAdd
-                onAdd={(title) => onQuickAdd(title, status, lane?.id)}
-              />
+              {onQuickAdd && (
+                <QuickAdd
+                  onAdd={(title) =>
+                    onQuickAdd(
+                      title,
+                      status,
+                      lane?.id === UNASSIGNED ? undefined : lane?.id,
+                    )
+                  }
+                />
+              )}
             </div>
           );
         })}

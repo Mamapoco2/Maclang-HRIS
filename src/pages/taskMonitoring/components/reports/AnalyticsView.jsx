@@ -16,7 +16,6 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import { DEPARTMENTS, EMPLOYEES } from "../../data/mockData";
 import { ReportCard } from "./ReportCard";
 import { COLORS, chartConfig } from "./chartConfig";
 
@@ -46,7 +45,14 @@ export function AnalyticsView({ tasks }) {
     ? Math.round((tasks.filter(isDone).length / tasks.length) * 100)
     : 0;
 
-  const departments = DEPARTMENTS.map((name) => ({
+  const departmentNames = [...new Set(tasks.map((t) => t.dept))];
+  const people = [
+    ...new Map(
+      tasks.filter((t) => t.assignee).map((t) => [t.assignedTo, t.assignee]),
+    ).values(),
+  ];
+
+  const departments = departmentNames.map((name) => ({
     name,
     ...split(tasks.filter((t) => t.dept === name)),
   })).filter((d) => d.done + d.open);
@@ -55,7 +61,7 @@ export function AnalyticsView({ tasks }) {
     fill: ["#dc2626", "#f97316", "#fbbf24", "#38bdf8"][i],
     count: tasks.filter((t) => t.priority === name && isOpen(t)).length,
   }));
-  const workload = EMPLOYEES.map((p) => ({
+  const workload = people.map((p) => ({
     name: p.name.split(" ")[0],
     points: tasks
       .filter((t) => t.assignedTo === p.id && isOpen(t))

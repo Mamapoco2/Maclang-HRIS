@@ -1,6 +1,6 @@
 import { Badge as UIBadge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { getEmployee, formatDate } from "../utils";
+import { getAssignee, formatDate } from "../utils";
 import { Avatar } from "./common/Avatar";
 import { Priority } from "./common/Priority";
 import { TypeIcon } from "./common/TypeIcon";
@@ -13,7 +13,7 @@ export const ACCENT = {
 };
 
 export function TaskCard({ task, onDragStart, onOpen }) {
-  const emp = getEmployee(task.assignedTo);
+  const emp = getAssignee(task);
   const subtasks = task.subtasks ?? [];
   const late = task.status === "Overdue";
   return (
@@ -29,7 +29,7 @@ export function TaskCard({ task, onDragStart, onOpen }) {
       <CardContent className="p-3.5 space-y-3">
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <TypeIcon type={task.type} />{" "}
-          <span className="font-medium">{task.id}</span>
+          <span className="font-medium">{task.key}</span>
           <span className="ml-auto flex items-center gap-1">
             <Priority level={task.priority} />
             {task.priority}

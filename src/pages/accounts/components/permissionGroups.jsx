@@ -164,6 +164,7 @@ export const PERMISSION_GROUPS = [
     group: "Task Monitoring",
     permissions: [
       { key: "task_monitoring.view", label: "View Task Monitoring" },
+      { key: "task_monitoring.manage", label: "Manage Task Monitoring" },
     ],
   },
   // ─── Bug Reports ───────────────────────────────────────────

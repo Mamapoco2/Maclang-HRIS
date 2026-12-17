@@ -8,7 +8,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { STATUS_META, RANK } from "../constants";
-import { getEmployee, formatDate, statusLabel } from "../utils";
+import { getAssignee, formatDate, statusLabel } from "../utils";
 import { Avatar } from "./common/Avatar";
 import { Badge } from "./common/Badge";
 import { Priority } from "./common/Priority";
@@ -20,7 +20,7 @@ export function TaskList({ tasks, onOpen }) {
     sort.field === "priority"
       ? RANK[t.priority]
       : sort.field === "assignedTo"
-        ? getEmployee(t.assignedTo).name
+        ? getAssignee(t).name
         : t[sort.field];
   const rows = [...tasks].sort((a, b) =>
     sortValue(a) > sortValue(b) ? sort.dir : -sort.dir,
@@ -63,8 +63,8 @@ export function TaskList({ tasks, onOpen }) {
             >
               <TableCell className="px-3 py-2 whitespace-nowrap text-muted-foreground">
                 <span className="flex gap-2 items-center">
-                  <TypeIcon />
-                  {t.id}
+                  <TypeIcon type={t.type} />
+                  {t.key}
                 </span>
               </TableCell>
               <TableCell className="px-3 py-2">
@@ -77,8 +77,8 @@ export function TaskList({ tasks, onOpen }) {
               </TableCell>
               <TableCell className="px-3 py-2 whitespace-nowrap">
                 <span className="flex gap-2 items-center">
-                  <Avatar initials={getEmployee(t.assignedTo).avatar} />
-                  {getEmployee(t.assignedTo).name}
+                  <Avatar initials={getAssignee(t).avatar} />
+                  {getAssignee(t).name}
                 </span>
               </TableCell>
               <TableCell className="px-3 py-2 whitespace-nowrap">

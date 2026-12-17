@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/popover";
 import { NotificationsPanel } from "./NotificationsPanel";
 
-export function PageHeader({ search, setSearch, onCreate }) {
+export function PageHeader({ search, setSearch, onCreate, canCreate }) {
   return (
     <div className="flex flex-wrap items-center gap-2 mb-3">
       <h1 className="text-2xl font-bold tracking-tight m-0 mr-auto">
@@ -42,9 +42,11 @@ export function PageHeader({ search, setSearch, onCreate }) {
           <NotificationsPanel />
         </PopoverContent>
       </Popover>
-      <Button size="sm" onClick={() => onCreate()}>
-        Create
-      </Button>
+      {canCreate && (
+        <Button size="sm" onClick={() => onCreate()}>
+          Create
+        </Button>
+      )}
     </div>
   );
 }
